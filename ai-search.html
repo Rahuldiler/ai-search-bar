@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Search Component</title>
+    <style>
+      /* Smart Search Component Styles */
+      .smart-search-wrapper {
+        max-width: 800px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      .smart-search-container {
+        background-color: #fff;
+        border-radius: 50px;
+        padding: 8px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        display: flex;
+        gap: 10px;
+      }
+
+      #smartSearchInput {
+        flex: 1;
+        border: none;
+        padding: 15px 25px;
+        font-size: 16px;
+        outline: none;
+        background: transparent;
+        color: #333;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      }
+
+      #smartSearchInput::placeholder {
+        color: #999;
+      }
+
+      .search-btn {
+        background-color: #173e62;
+        color: #fff;
+        border: none;
+        padding: 15px 35px;
+        border-radius: 40px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: 600;
+        transition: all 0.3s;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 120px;
+        justify-content: center;
+      }
+
+      .search-btn:hover {
+        background-color: #bda588;
+      }
+
+      .search-btn:disabled {
+        background-color: #ccc;
+        cursor: not-allowed;
+      }
+
+      .loader {
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid #fff;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        animation: spin 1s linear infinite;
+        display: none;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* Results Section */
+      .results-wrapper {
+        max-width: 1200px;
+        width: 100%;
+        margin: 50px auto;
+        padding: 0 20px;
+      }
+
+      .extracted-params {
+        background-color: #fff;
+        border-radius: 15px;
+        padding: 30px;
+        margin-bottom: 40px;
+        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+      }
+
+      .extracted-params h2 {
+        color: #173e62;
+        margin-bottom: 20px;
+        font-size: 24px;
+      }
+
+      .params-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+      }
+
+      .param-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .param-icon {
+        width: 40px;
+        height: 40px;
+        background-color: #173e62;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #bda588;
+        font-size: 18px;
+      }
+
+      .param-details p {
+        font-size: 12px;
+        color: #666;
+        margin: 0 0 3px 0;
+      }
+
+      .param-details strong {
+        color: #173e62;
+        font-size: 16px;
+      }
+
+      .amenities-section {
+        margin-top: 20px;
+      }
+
+      .amenities-section > p {
+        color: #666;
+        font-size: 14px;
+        margin-bottom: 10px;
+      }
+
+      .amenities-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .amenity-tag {
+        background-color: #bda588;
+        color: #fff;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 14px;
+      }
+
+      .properties-header {
+        color: #173e62;
+        font-size: 28px;
+        margin-bottom: 30px;
+      }
+
+      .properties-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        gap: 30px;
+      }
+
+      .property-card {
+        background-color: #fff;
+        border-radius: 15px;
+        overflow: hidden;
+        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s, box-shadow 0.3s;
+      }
+
+      .property-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      }
+
+      .property-image {
+        width: 100%;
+        height: 250px;
+        background: linear-gradient(135deg, #173e62, #bda588);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: 48px;
+      }
+
+      .property-content {
+        padding: 25px;
+      }
+
+      .property-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        margin-bottom: 15px;
+      }
+
+      .property-title {
+        font-size: 20px;
+        font-weight: 600;
+        color: #173e62;
+        margin: 0 0 8px 0;
+      }
+
+      .property-location {
+        color: #666;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0;
+      }
+
+      .property-price {
+        font-size: 26px;
+        font-weight: bold;
+        color: #bda588;
+      }
+
+      .property-type {
+        font-size: 12px;
+        color: #999;
+        text-transform: capitalize;
+        margin: 0;
+      }
+
+      .property-features {
+        display: flex;
+        gap: 20px;
+        margin: 20px 0;
+        color: #666;
+        font-size: 14px;
+      }
+
+      .feature-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .furnished-badge {
+        background-color: #e8f5e9;
+        color: #2e7d32;
+        padding: 6px 14px;
+        border-radius: 15px;
+        font-size: 13px;
+        display: inline-block;
+        text-transform: capitalize;
+      }
+
+      .error-message {
+        background-color: #ffebee;
+        border: 1px solid #ef5350;
+        color: #c62828;
+        padding: 15px 20px;
+        border-radius: 10px;
+        margin-bottom: 30px;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      @media (max-width: 768px) {
+        .smart-search-container {
+          flex-direction: column;
+        }
+
+        .properties-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .params-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body
+    style="
+      background-color: #ebe9e1;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 20px;
+    "
+  >
+    <!-- Smart Search Component -->
+    <div class="smart-search-wrapper">
+      <div class="smart-search-container">
+        <input
+          type="text"
+          id="smartSearchInput"
+          placeholder="e.g., I want 2 BHK apartment in Bangalore"
+        />
+        <button class="search-btn" id="searchBtn">
+          <span id="searchText">Search</span>
+          <div class="loader" id="loader"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Results Section -->
+    <div class="results-wrapper">
+      <div id="errorMessage" class="error-message hidden"></div>
+
+      <!-- Extracted Parameters -->
+      <div id="extractedParams" class="extracted-params hidden">
+        <h2>🔍 Extracted Search Filters</h2>
+        <div class="params-grid" id="paramsGrid"></div>
+        <div id="amenitiesContainer" class="amenities-section hidden">
+          <p>Amenities:</p>
+          <div class="amenities-list" id="amenitiesList"></div>
+        </div>
+      </div>
+
+      <div id="resultsContainer" class="hidden">
+        <h2 class="properties-header">
+          Search Results (<span id="resultCount">0</span>)
+        </h2>
+        <div class="properties-grid" id="propertiesGrid"></div>
+      </div>
+    </div>
+
+    <script>
+      const searchInput = document.getElementById("smartSearchInput");
+      const searchBtn = document.getElementById("searchBtn");
+      const searchText = document.getElementById("searchText");
+      const loader = document.getElementById("loader");
+      const errorMessage = document.getElementById("errorMessage");
+      const extractedParams = document.getElementById("extractedParams");
+      const paramsGrid = document.getElementById("paramsGrid");
+      const amenitiesContainer = document.getElementById("amenitiesContainer");
+      const amenitiesList = document.getElementById("amenitiesList");
+      const resultsContainer = document.getElementById("resultsContainer");
+      const propertiesGrid = document.getElementById("propertiesGrid");
+      const resultCount = document.getElementById("resultCount");
+
+      searchBtn.addEventListener("click", handleSearch);
+      searchInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") handleSearch();
+      });
+
+      async function handleSearch() {
+        const query = searchInput.value.trim();
+        if (!query) {
+          showError("Please enter a search query");
+          return;
+        }
+
+        searchBtn.disabled = true;
+        searchText.style.display = "none";
+        loader.style.display = "block";
+        errorMessage.classList.add("hidden");
+
+        try {
+          const params = await extractSearchParams(query);
+          displayExtractedParams(params);
+
+          const properties = await searchProperties(params);
+          displayResults(properties);
+        } catch (error) {
+          showError("Failed to process search. Please try again.");
+          console.error("Error:", error);
+        } finally {
+          searchBtn.disabled = false;
+          searchText.style.display = "block";
+          loader.style.display = "none";
+        }
+      }
+
+      async function extractSearchParams(query) {
+        query = query.toLowerCase();
+
+        // Canadian cities
+        const canadianCities = [
+          "toronto",
+          "vancouver",
+          "montreal",
+          "calgary",
+          "edmonton",
+          "ottawa",
+          "winnipeg",
+          "quebec",
+          "halifax",
+          "saskatoon",
+          "victoria",
+          "regina",
+          "london",
+          "windsor",
+          "hamilton",
+          "surrey",
+          "brampton",
+          "mississauga",
+          "kelowna",
+          "niagara",
+        ];
+
+        // Extract city
+        let city = null;
+        for (let c of canadianCities) {
+          if (query.includes(c)) {
+            city = c;
+            break;
+          }
+        }
+
+        // Extract price (Canadian context)
+        const priceMatch = query.match(/(\d+(\.\d+)?\s*(cad|\$|k|thousand))/);
+        let price = null;
+        if (priceMatch) {
+          let num = parseFloat(priceMatch[1]);
+          if (priceMatch[3] === "k" || priceMatch[3] === "thousand")
+            num *= 1000;
+          price = num;
+        }
+
+        // Extract bedrooms/bathrooms
+        const bedroomsMatch = query.match(/(\d+)\s*(bed(room)?s?)/);
+        const bathroomsMatch = query.match(/(\d+)\s*(bath(room)?s?)/);
+        const bedrooms = bedroomsMatch ? parseInt(bedroomsMatch[1]) : null;
+        const bathrooms = bathroomsMatch ? parseInt(bathroomsMatch[1]) : null;
+
+        // Furnishing
+        let furnished = null;
+        if (query.includes("fully furnished")) furnished = "Fully Furnished";
+        else if (query.includes("semi furnished")) furnished = "Semi Furnished";
+        else if (query.includes("unfurnished")) furnished = "Unfurnished";
+
+        // Property types
+        const propertyTypes = [
+          "house",
+          "apartment",
+          "condo",
+          "townhouse",
+          "studio",
+          "basement",
+          "duplex",
+          "unit",
+        ];
+        const propertyType =
+          propertyTypes.find((type) => query.includes(type)) || "any";
+
+        // Amenities (with Canadian synonyms)
+        const amenitySynonyms = {
+          wifi: ["wifi", "internet"],
+          gym: ["gym", "fitness", "fitness center"],
+          "swimming pool": ["pool", "swimming", "indoor pool", "outdoor pool"],
+          parking: ["parking", "garage", "car park"],
+          laundry: ["laundry", "washer", "dryer", "in-suite laundry"],
+          balcony: ["balcony", "patio", "terrace"],
+          ac: ["ac", "air conditioning"],
+          heating: ["heating", "central heating"],
+          security: ["security", "guard", "surveillance"],
+        };
+
+        const amenities = [];
+        for (const [key, values] of Object.entries(amenitySynonyms)) {
+          if (values.some((v) => query.includes(v))) amenities.push(key);
+        }
+
+        // Intent (rent/buy)
+        let intent = null;
+        if (
+          query.includes("rent") ||
+          query.includes("rental") ||
+          query.includes("lease")
+        ) {
+          intent = "rent";
+        } else if (
+          query.includes("buy") ||
+          query.includes("purchase") ||
+          query.includes("sale")
+        ) {
+          intent = "buy";
+        }
+
+        // Must-have conditions
+        const mustHave = [];
+        if (query.includes("must include") || query.includes("must have")) {
+          const mustMatch = query.match(/must (include|have)\s+(.*)/);
+          if (mustMatch) {
+            mustHave.push(...mustMatch[2].split(" and ").map((s) => s.trim()));
+          }
+        }
+
+        return {
+          city,
+          intent,
+          price,
+          bedrooms,
+          bathrooms,
+          furnished,
+          propertyType,
+          amenities: [...new Set([...amenities, ...mustHave])],
+          rawQuery: query,
+        };
+      }
+
+      // Dummy property dataset for Canada
+      // Dummy Canadian property listings
+      const dummyProperties = [
+        {
+          id: 1,
+          title: "Luxury Condo with City View",
+          location: "Toronto",
+          price: 850000,
+          bedrooms: 2,
+          bathrooms: 2,
+          area: 1100,
+          type: "condo",
+          furnished: "fully furnished",
+          amenities: ["wifi", "gym", "swimming pool", "parking", "security"],
+        },
+        {
+          id: 2,
+          title: "Spacious Family House with Backyard",
+          location: "Vancouver",
+          price: 1250000,
+          bedrooms: 4,
+          bathrooms: 3,
+          area: 2500,
+          type: "house",
+          furnished: "semi furnished",
+          amenities: ["wifi", "laundry", "garage", "heating"],
+        },
+        {
+          id: 3,
+          title: "Affordable Studio Downtown",
+          location: "Montreal",
+          price: 270000,
+          bedrooms: 1,
+          bathrooms: 1,
+          area: 550,
+          type: "studio",
+          furnished: "unfurnished",
+          amenities: ["wifi"],
+        },
+        {
+          id: 4,
+          title: "Modern Apartment near Waterfront",
+          location: "Halifax",
+          price: 590000,
+          bedrooms: 2,
+          bathrooms: 2,
+          area: 950,
+          type: "apartment",
+          furnished: "furnished",
+          amenities: ["wifi", "balcony", "gym"],
+        },
+        {
+          id: 5,
+          title: "Cozy Townhouse in Suburb Area",
+          location: "Calgary",
+          price: 480000,
+          bedrooms: 3,
+          bathrooms: 2,
+          area: 1300,
+          type: "townhouse",
+          furnished: "semi furnished",
+          amenities: ["laundry", "parking"],
+        },
+        {
+          id: 6,
+          title: "Basement Suite with Private Entrance",
+          location: "Edmonton",
+          price: 1900, // monthly rent
+          bedrooms: 2,
+          bathrooms: 1,
+          area: 900,
+          type: "basement",
+          furnished: "furnished",
+          amenities: ["wifi", "laundry", "heating"],
+        },
+        {
+          id: 7,
+          title: "Luxury Penthouse with Rooftop Pool",
+          location: "Toronto",
+          price: 2300000,
+          bedrooms: 3,
+          bathrooms: 3,
+          area: 2200,
+          type: "condo",
+          furnished: "fully furnished",
+          amenities: ["wifi", "gym", "swimming pool", "balcony", "security"],
+        },
+        {
+          id: 8,
+          title: "1 BHK Apartment near Metro",
+          location: "Ottawa",
+          price: 350000,
+          bedrooms: 1,
+          bathrooms: 1,
+          area: 700,
+          type: "apartment",
+          furnished: "semi furnished",
+          amenities: ["wifi", "laundry"],
+        },
+        {
+          id: 9,
+          title: "Modern Duplex with Garage",
+          location: "Saskatoon",
+          price: 670000,
+          bedrooms: 4,
+          bathrooms: 3,
+          area: 1800,
+          type: "duplex",
+          furnished: "semi furnished",
+          amenities: ["garage", "wifi", "heating"],
+        },
+        {
+          id: 10,
+          title: "Luxury Villa with Private Pool",
+          location: "Mississauga",
+          price: 1950000,
+          bedrooms: 5,
+          bathrooms: 4,
+          area: 3500,
+          type: "villa",
+          furnished: "fully furnished",
+          amenities: ["wifi", "gym", "swimming pool", "parking", "security"],
+        },
+        {
+          id: 11,
+          title: "Student Apartment Near University",
+          location: "Waterloo",
+          price: 1600, // monthly rent
+          bedrooms: 2,
+          bathrooms: 1,
+          area: 800,
+          type: "apartment",
+          furnished: "fully furnished",
+          amenities: ["wifi", "laundry"],
+        },
+        {
+          id: 12,
+          title: "Cottage Near Lake Ontario",
+          location: "Niagara",
+          price: 720000,
+          bedrooms: 3,
+          bathrooms: 2,
+          area: 1500,
+          type: "house",
+          furnished: "semi furnished",
+          amenities: ["balcony", "wifi", "parking"],
+        },
+        {
+          id: 13,
+          title: "Compact Studio for Single Working Professional",
+          location: "Vancouver",
+          price: 1800, // monthly rent
+          bedrooms: 1,
+          bathrooms: 1,
+          area: 500,
+          type: "studio",
+          furnished: "furnished",
+          amenities: ["wifi"],
+        },
+        {
+          id: 14,
+          title: "3 Bedroom Condo with City View",
+          location: "Calgary",
+          price: 850000,
+          bedrooms: 3,
+          bathrooms: 2,
+          area: 1400,
+          type: "condo",
+          furnished: "fully furnished",
+          amenities: ["gym", "wifi", "balcony"],
+        },
+        {
+          id: 15,
+          title: "Luxury Apartment with Heated Parking",
+          location: "Edmonton",
+          price: 690000,
+          bedrooms: 2,
+          bathrooms: 2,
+          area: 1200,
+          type: "apartment",
+          furnished: "fully furnished",
+          amenities: ["heating", "parking", "wifi"],
+        },
+        {
+          id: 16,
+          title: "Townhouse with Backyard Garden",
+          location: "Ottawa",
+          price: 520000,
+          bedrooms: 3,
+          bathrooms: 2,
+          area: 1400,
+          type: "townhouse",
+          furnished: "semi furnished",
+          amenities: ["laundry", "parking", "wifi"],
+        },
+        {
+          id: 17,
+          title: "Detached House in Peaceful Neighbourhood",
+          location: "Winnipeg",
+          price: 440000,
+          bedrooms: 3,
+          bathrooms: 2,
+          area: 1600,
+          type: "house",
+          furnished: "unfurnished",
+          amenities: ["wifi", "heating"],
+        },
+        {
+          id: 18,
+          title: "Modern Condo with Rooftop Access",
+          location: "Toronto",
+          price: 970000,
+          bedrooms: 2,
+          bathrooms: 2,
+          area: 1000,
+          type: "condo",
+          furnished: "fully furnished",
+          amenities: ["wifi", "balcony", "gym"],
+        },
+        {
+          id: 19,
+          title: "Suburban Villa with Huge Garage",
+          location: "Surrey",
+          price: 1350000,
+          bedrooms: 4,
+          bathrooms: 3,
+          area: 2800,
+          type: "villa",
+          furnished: "semi furnished",
+          amenities: ["garage", "wifi", "heating"],
+        },
+        {
+          id: 20,
+          title: "Small Apartment near Downtown",
+          location: "Quebec",
+          price: 390000,
+          bedrooms: 2,
+          bathrooms: 1,
+          area: 850,
+          type: "apartment",
+          furnished: "semi furnished",
+          amenities: ["wifi"],
+        },
+      ];
+
+      async function searchProperties(params) {
+        await new Promise((resolve) => setTimeout(resolve, 800)); // simulate network delay
+
+        const filtered = dummyProperties.filter((p) => {
+          const matchCity = params.city
+            ? p.location.toLowerCase().includes(params.city)
+            : true;
+          const matchBedrooms = params.bedrooms
+            ? p.bedrooms >= params.bedrooms
+            : true;
+          const matchBathrooms = params.bathrooms
+            ? p.bathrooms >= params.bathrooms
+            : true;
+          const matchFurnished = params.furnished
+            ? p.furnished.toLowerCase().includes(params.furnished)
+            : true;
+          const matchType =
+            params.propertyType && params.propertyType !== "any"
+              ? p.type.toLowerCase().includes(params.propertyType)
+              : true;
+          const matchPrice = params.price ? p.price <= params.price : true;
+          const matchAmenities =
+            params.amenities && params.amenities.length > 0
+              ? params.amenities.every((a) =>
+                  p.amenities.some((pa) =>
+                    pa.toLowerCase().includes(a.toLowerCase())
+                  )
+                )
+              : true;
+
+          return (
+            matchCity &&
+            matchBedrooms &&
+            matchBathrooms &&
+            matchFurnished &&
+            matchType &&
+            matchPrice &&
+            matchAmenities
+          );
+        });
+
+        return filtered;
+      }
+
+      // Display extracted parameters
+      function displayExtractedParams(params) {
+        paramsGrid.innerHTML = "";
+
+        const icons = {
+          propertyType: "🏠",
+          city: "📍",
+          price: "💰",
+          bedrooms: "🛏️",
+          bathrooms: "🚿",
+          furnished: "🪑",
+          intent: "🔑",
+        };
+
+        if (params.propertyType)
+          addParamItem(
+            "propertyType",
+            "Type",
+            params.propertyType,
+            icons.propertyType
+          );
+        if (params.city) addParamItem("city", "City", params.city, icons.city);
+        if (params.price)
+          addParamItem(
+            "price",
+            "Budget",
+            formatPrice(params.price),
+            icons.price
+          );
+        if (params.bedrooms)
+          addParamItem("bedrooms", "Bedrooms", params.bedrooms, icons.bedrooms);
+        if (params.bathrooms)
+          addParamItem(
+            "bathrooms",
+            "Bathrooms",
+            params.bathrooms,
+            icons.bathrooms
+          );
+        if (params.furnished)
+          addParamItem(
+            "furnished",
+            "Furnishing",
+            params.furnished,
+            icons.furnished
+          );
+        if (params.intent)
+          addParamItem("intent", "Purpose", params.intent, icons.intent);
+
+        if (params.amenities && params.amenities.length > 0) {
+          amenitiesList.innerHTML = params.amenities
+            .map((a) => `<span class="amenity-tag">${a}</span>`)
+            .join("");
+          amenitiesContainer.classList.remove("hidden");
+        } else {
+          amenitiesContainer.classList.add("hidden");
+        }
+
+        extractedParams.classList.remove("hidden");
+      }
+
+      function addParamItem(key, label, value, icon) {
+        const item = document.createElement("div");
+        item.className = "param-item";
+        item.innerHTML = `
+    <div class="param-icon">${icon}</div>
+    <div class="param-details">
+        <p>${label}</p>
+        <strong>${value}</strong>
+    </div>`;
+        paramsGrid.appendChild(item);
+      }
+
+      // Display property cards
+      function displayResults(properties) {
+        propertiesGrid.innerHTML = properties
+          .map(
+            (property) => `
+    <div class="property-card">
+        <div class="property-image">🏡</div>
+        <div class="property-content">
+            <div class="property-header">
+                <div>
+                    <h3 class="property-title">${property.title}</h3>
+                    <p class="property-location">📍 ${property.location}</p>
+                </div>
+                <div style="text-align: right;">
+                    <div class="property-price">${formatPrice(
+                      property.price
+                    )}</div>
+                    <p class="property-type">${property.type}</p>
+                </div>
+            </div>
+            <div class="property-features">
+                <div class="feature-item">🛏️ ${property.bedrooms} Bedrooms</div>
+                <div class="feature-item">🚿 ${
+                  property.bathrooms
+                } Bathrooms</div>
+                <div class="feature-item">📐 ${property.area} sqft</div>
+            </div>
+            <span class="furnished-badge">${property.furnished}</span>
+        </div>
+    </div>
+  `
+          )
+          .join("");
+
+        resultCount.textContent = properties.length;
+        resultsContainer.classList.remove("hidden");
+      }
+
+      // Format price as CAD
+      function formatPrice(price) {
+        return `$${price.toLocaleString("en-CA")} CAD`;
+      }
+
+      // Error handler
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.classList.remove("hidden");
+        setTimeout(() => errorMessage.classList.add("hidden"), 5000);
+      }
+    </script>
+  </body>
+</html>
