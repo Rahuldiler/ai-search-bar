@@ -382,10 +382,51 @@
         }
       }
 
-      async function extractSearchParams(query) {
-        query = query.toLowerCase();
+      // ✅ Simple helper for fuzzy match (Levenshtein distance)
+      function levenshtein(a, b) {
+        const matrix = Array.from({ length: b.length + 1 }, (_, i) => [i]);
+        for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
 
-        // Canadian cities
+        for (let i = 1; i <= b.length; i++) {
+          for (let j = 1; j <= a.length; j++) {
+            matrix[i][j] =
+              b[i - 1] === a[j - 1]
+                ? matrix[i - 1][j - 1]
+                : Math.min(
+                    matrix[i - 1][j - 1] + 1,
+                    matrix[i][j - 1] + 1,
+                    matrix[i - 1][j] + 1
+                  );
+          }
+        }
+
+        return matrix[b.length][a.length];
+      }
+
+      // ✅ Normalize text (lowercase + remove punctuation + fix spacing)
+      function normalizeText(str) {
+        return str
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      // ✅ Improved fuzzy includes
+      function fuzzyIncludes(source, target, tolerance = 2) {
+        source = normalizeText(source);
+        target = normalizeText(target);
+        if (source.includes(target)) return true;
+
+        // Break words and check approximate distance
+        const words = source.split(" ");
+        return words.some((word) => levenshtein(word, target) <= tolerance);
+      }
+
+      // ✅ Enhanced extractor with fuzzy tolerance
+      async function extractSearchParams(query) {
+        query = normalizeText(query);
+
         const canadianCities = [
           "toronto",
           "vancouver",
@@ -407,28 +448,35 @@
           "mississauga",
           "kelowna",
           "niagara",
+          "waterloo",
         ];
 
-        // Extract city
+        // Detect city with fuzzy match
         let city = null;
         for (let c of canadianCities) {
-          if (query.includes(c)) {
+          if (fuzzyIncludes(query, c)) {
             city = c;
             break;
           }
         }
 
-        // Extract price (Canadian context)
-        const priceMatch = query.match(/(\d+(\.\d+)?\s*(cad|\$|k|thousand))/);
+        // Extract price (CAD-style)
         let price = null;
+        const priceMatch = query.match(
+          /(\d+(\.\d+)?)(\s?(k|m|million|thousand|cad|\$|lakh|lacs)?)/
+        );
         if (priceMatch) {
           let num = parseFloat(priceMatch[1]);
-          if (priceMatch[3] === "k" || priceMatch[3] === "thousand")
-            num *= 1000;
+          const suffix = priceMatch[4];
+          if (suffix) {
+            if (["k", "thousand"].includes(suffix)) num *= 1000;
+            else if (["m", "million"].includes(suffix)) num *= 1000000;
+            else if (["lakh", "lacs"].includes(suffix)) num *= 2000; // rough INR→CAD
+          }
           price = num;
         }
 
-        // Extract bedrooms/bathrooms
+        // Extract bedrooms & bathrooms
         const bedroomsMatch = query.match(/(\d+)\s*(bed(room)?s?)/);
         const bathroomsMatch = query.match(/(\d+)\s*(bath(room)?s?)/);
         const bedrooms = bedroomsMatch ? parseInt(bedroomsMatch[1]) : null;
@@ -436,11 +484,13 @@
 
         // Furnishing
         let furnished = null;
-        if (query.includes("fully furnished")) furnished = "Fully Furnished";
-        else if (query.includes("semi furnished")) furnished = "Semi Furnished";
-        else if (query.includes("unfurnished")) furnished = "Unfurnished";
+        if (fuzzyIncludes(query, "fully furnished"))
+          furnished = "fully furnished";
+        else if (fuzzyIncludes(query, "semi furnished"))
+          furnished = "semi furnished";
+        else if (fuzzyIncludes(query, "unfurnished")) furnished = "unfurnished";
 
-        // Property types
+        // Property type
         const propertyTypes = [
           "house",
           "apartment",
@@ -449,18 +499,19 @@
           "studio",
           "basement",
           "duplex",
-          "unit",
+          "villa",
+          "penthouse",
         ];
         const propertyType =
-          propertyTypes.find((type) => query.includes(type)) || "any";
+          propertyTypes.find((type) => fuzzyIncludes(query, type)) || "any";
 
-        // Amenities (with Canadian synonyms)
+        // Amenities (with fuzzy matching)
         const amenitySynonyms = {
-          wifi: ["wifi", "internet"],
+          wifi: ["wifi", "wi fi", "internet"],
           gym: ["gym", "fitness", "fitness center"],
-          "swimming pool": ["pool", "swimming", "indoor pool", "outdoor pool"],
+          "swimming pool": ["pool", "swimming", "swimmingpool"],
           parking: ["parking", "garage", "car park"],
-          laundry: ["laundry", "washer", "dryer", "in-suite laundry"],
+          laundry: ["laundry", "washer", "dryer", "in suite laundry"],
           balcony: ["balcony", "patio", "terrace"],
           ac: ["ac", "air conditioning"],
           heating: ["heating", "central heating"],
@@ -469,33 +520,18 @@
 
         const amenities = [];
         for (const [key, values] of Object.entries(amenitySynonyms)) {
-          if (values.some((v) => query.includes(v))) amenities.push(key);
+          if (values.some((v) => fuzzyIncludes(query, v))) amenities.push(key);
         }
 
-        // Intent (rent/buy)
+        // Intent detection
         let intent = null;
-        if (
-          query.includes("rent") ||
-          query.includes("rental") ||
-          query.includes("lease")
-        ) {
+        if (fuzzyIncludes(query, "rent") || fuzzyIncludes(query, "lease"))
           intent = "rent";
-        } else if (
-          query.includes("buy") ||
-          query.includes("purchase") ||
-          query.includes("sale")
-        ) {
+        else if (
+          fuzzyIncludes(query, "buy") ||
+          fuzzyIncludes(query, "purchase")
+        )
           intent = "buy";
-        }
-
-        // Must-have conditions
-        const mustHave = [];
-        if (query.includes("must include") || query.includes("must have")) {
-          const mustMatch = query.match(/must (include|have)\s+(.*)/);
-          if (mustMatch) {
-            mustHave.push(...mustMatch[2].split(" and ").map((s) => s.trim()));
-          }
-        }
 
         return {
           city,
@@ -505,13 +541,11 @@
           bathrooms,
           furnished,
           propertyType,
-          amenities: [...new Set([...amenities, ...mustHave])],
+          amenities: [...new Set(amenities)],
           rawQuery: query,
         };
       }
 
-      // Dummy property dataset for Canada
-      // Dummy Canadian property listings
       const dummyProperties = [
         {
           id: 1,
@@ -756,11 +790,11 @@
       ];
 
       async function searchProperties(params) {
-        await new Promise((resolve) => setTimeout(resolve, 800)); // simulate network delay
+        await new Promise((resolve) => setTimeout(resolve, 600));
 
-        const filtered = dummyProperties.filter((p) => {
+        return dummyProperties.filter((p) => {
           const matchCity = params.city
-            ? p.location.toLowerCase().includes(params.city)
+            ? fuzzyIncludes(p.location, params.city)
             : true;
           const matchBedrooms = params.bedrooms
             ? p.bedrooms >= params.bedrooms
@@ -769,19 +803,17 @@
             ? p.bathrooms >= params.bathrooms
             : true;
           const matchFurnished = params.furnished
-            ? p.furnished.toLowerCase().includes(params.furnished)
+            ? fuzzyIncludes(p.furnished, params.furnished)
             : true;
           const matchType =
             params.propertyType && params.propertyType !== "any"
-              ? p.type.toLowerCase().includes(params.propertyType)
+              ? fuzzyIncludes(p.type, params.propertyType)
               : true;
           const matchPrice = params.price ? p.price <= params.price : true;
           const matchAmenities =
             params.amenities && params.amenities.length > 0
               ? params.amenities.every((a) =>
-                  p.amenities.some((pa) =>
-                    pa.toLowerCase().includes(a.toLowerCase())
-                  )
+                  p.amenities.some((pa) => fuzzyIncludes(pa, a))
                 )
               : true;
 
@@ -795,8 +827,6 @@
             matchAmenities
           );
         });
-
-        return filtered;
       }
 
       // Display extracted parameters
